@@ -68,7 +68,7 @@ h2{font:400 24px/1.15 'Young Serif',Georgia,serif;margin:0}
 .tools input{flex:1 1 220px}
 .tog{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
 .tog input{width:20px;height:20px;accent-color:var(--leaf)}
-.empty{color:var(--soft);padding:20px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+.empty{grid-column:1/-1;color:var(--soft);padding:20px;border:1px dashed var(--line);border-radius:12px;text-align:center}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:8px}
 footer{padding:10px max(5vw,16px) 40px;color:var(--soft);font-size:13px}
 .more{display:block;margin:14px auto 0}
@@ -171,6 +171,19 @@ function cardHTML(d,e,cls){
   const meta=[d.m,d.p].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")+(d.ma?"<span>Make-ahead</span>":"")+(d.vgn?"<span>Vegan</span>":d.veg?"<span>Vegetarian</span>":"");
   return `<article class="card ${cls}">${verdict(e,d)}<p class="dish">${esc(d.t)}</p><div class="tags">${tagsHTML(e)}</div><div class="meta">${meta}</div></article>`;
 }
+const FN={veg:"Vegetarian",vgn:"Vegan",ma:"Make-ahead",ls:"Low sodium"};
+function countWith(mod){const s0={...S,f:{...S.f}};mod(s0);const keep=S;S=s0;const n=D.filter(pass).filter(d=>{if(!S.hideOff)return true;const e=evalDish(d);return !e.o.some(pi=>!P[pi].minor)}).length;S=keep;return n}
+function emptyHTML(){
+  const tips=[];
+  if(S.meal!=="Any"){const n=countWith(s=>s.meal="Any");if(n)tips.push(`<button class="btn ghost" data-fix="meal">Show all meals (${n})</button>`)}
+  if(S.hideOff){const n=countWith(s=>s.hideOff=false);if(n)tips.push(`<button class="btn ghost" data-fix="off">Include out-of-season (${n})</button>`)}
+  for(const k in S.f)if(S.f[k]){const n=countWith(s=>{s.f[k]=false});if(n)tips.push(`<button class="btn ghost" data-fix="f:${k}">Drop ${FN[k]} (${n})</button>`)}
+  const on=Object.keys(S.f).filter(k=>S.f[k]).map(k=>FN[k].toLowerCase());
+  const what=(on.length?on.join(" + ")+" ":"")+(S.meal==="Any"?"dishes":S.meal.toLowerCase()+"s");
+  return `<div class="empty"><p style="margin:0 0 10px">No ${esc(what)} in the rotation yet${S.q?" for that search":""}.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${tips.join("")}</div></div>`;
+}
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-fix]");if(!b)return;const f=b.dataset.fix;
+  if(f==="meal")S.meal="Any";else if(f==="off")S.hideOff=false;else S.f[f.slice(2)]=false;save();render()});
 function rand(n){S.seed=(S.seed*9301+49297)%233280;return Math.floor(S.seed/233280*n)}
 function render(){
   const L=LOCS.find(l=>l[0]===S.loc);
@@ -190,7 +203,7 @@ function render(){
   if(S.hideOff)ls=ls.filter(x=>!x.e.o.some(pi=>!P[pi].minor));
   ls.sort((a,b)=>b.e.sc-a.e.sc);
   $("count").textContent=`${ls.length} dishes, best fit first`;
-  $("list").innerHTML=ls.slice(0,S.shown).map(x=>cardHTML(x.d,x.e,"")).join("")||`<div class="empty">Nothing matches.</div>`;
+  $("list").innerHTML=ls.slice(0,S.shown).map(x=>cardHTML(x.d,x.e,"")).join("")||emptyHTML();
   $("more").hidden=ls.length<=S.shown;
   document.querySelectorAll("#meal button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===S.meal));
   document.querySelectorAll("#flt .chip[data-f]").forEach(b=>b.setAttribute("aria-pressed",!!S.f[b.dataset.f]));
